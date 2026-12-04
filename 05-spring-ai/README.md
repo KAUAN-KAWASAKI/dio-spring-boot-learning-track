@@ -24,7 +24,7 @@ Java 25, Spring Boot 4, Spring AI 2 (OpenAI `gpt-4o-mini`, `whisper-1` e `gpt-4o
 
 ## Como rodar
 
-Você precisa de Java 25, Docker aberto e uma chave da OpenAI com crédito.
+Você precisa de Java 25 e do Docker aberto. O MySQL sobe sozinho pelo `compose.yml`, na porta 3307.
 
 ```bash
 cd 05-spring-ai
@@ -32,7 +32,7 @@ export OPENAI_API_KEY="sua_chave"
 ./gradlew bootRun
 ```
 
-O MySQL sobe sozinho pelo `compose.yml`, na porta 3307.
+O fluxo por voz chama a OpenAI, então só funciona com uma chave que tenha crédito. Os endpoints REST não usam IA: para testar só eles, sem gastar nada, qualquer valor serve como chave (por exemplo `OPENAI_API_KEY="chave-falsa"`), porque a aplicação só precisa que a variável exista para subir.
 
 ## Como testar
 
@@ -42,31 +42,41 @@ Testes unitários (não precisam de chave nem de banco):
 ./gradlew test --tests 'dio.budgeting.domain.*' --tests 'dio.budgeting.application.*'
 ```
 
-Com a aplicação rodando, os endpoints REST recebem o valor em centavos e devolvem em reais:
+Os 11 testes passam.
+
+Com a aplicação rodando, testei os endpoints REST com uma chave falsa. O valor entra em centavos e sai em reais:
 
 ```bash
-# criar transação
-curl -X POST localhost:8080/transactions \
-  -H "Content-Type: application/json" \
+curl -X POST localhost:8080/transactions -H "Content-Type: application/json" \
   -d '{"description":"Mercado","category":"GROCERIES","amount":8000}'
+# 201 {"category":"GROCERIES","description":"Mercado","amount":80.0, ...}
 
-# valor zero deve voltar 400
-curl -X POST localhost:8080/transactions \
-  -H "Content-Type: application/json" \
+curl -X POST localhost:8080/transactions -H "Content-Type: application/json" \
+  -d '{"description":"Feira","category":"GROCERIES","amount":4050}'
+# 201 {"category":"GROCERIES","description":"Feira","amount":40.5, ...}
+
+curl -X POST localhost:8080/transactions -H "Content-Type: application/json" \
   -d '{"description":"Mercado","category":"GROCERIES","amount":0}'
+# 400 {"detail":"O valor da transação deve ser maior que zero.", ...}
 
-# listar e somar
-curl localhost:8080/transactions/GROCERIES
 curl localhost:8080/transactions/GROCERIES/total
+# 200 {"category":"GROCERIES","quantity":2,"total":120.5}
+
+curl localhost:8080/transactions/AUTO/total
+# 200 {"category":"AUTO","quantity":0,"total":0.0}
 ```
 
-Para o fluxo por voz, dá para usar um dos áudios que já vêm no projeto:
+No Windows (PowerShell 5.1), use `Invoke-RestMethod` no lugar do `curl` para os comandos com JSON, porque o PowerShell quebra as aspas.
+
+Para o fluxo por voz, com uma chave válida, dá para usar um dos áudios que já vêm no projeto:
 
 ```bash
 curl -X POST localhost:8080/transactions/ai \
   -F "file=@src/test/resources/audio/recording-1.m4a" \
   --output resposta.mp3
 ```
+
+Não rodei essa parte porque ela é paga. A ferramenta nova foi validada pelos testes unitários e pelo endpoint REST, que chamam o mesmo caso de uso que a IA chama.
 
 As categorias são `GROCERIES` (mercado), `PHARMA` (farmácia) e `AUTO` (carro).
 
