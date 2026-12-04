@@ -1,5 +1,7 @@
 # DIO Spring Boot Learning Track
 
+> **Minha entrega do desafio de Spring AI:** veja [05-spring-ai/README.md](05-spring-ai/README.md).
+
 This repository contains a DIO Spring Boot learning track organized as incremental modules.
 
 The track starts with architecture foundations and progressively moves through web APIs, data access, security, service integration, and AI-enabled workflows.
