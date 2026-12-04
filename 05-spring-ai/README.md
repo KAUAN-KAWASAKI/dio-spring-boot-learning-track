@@ -1,36 +1,30 @@
 # Minha entrega: assistente financeiro por voz com Spring AI
 
-Fork do projeto final da trilha Spring Boot da DIO, com uma melhoria feita por mim. A versão original, em inglês, continua logo abaixo desta seção.
+Este é o meu fork do projeto final da trilha de Spring Boot da DIO. Mantive o projeto do Poiani como base e fiz uma melhoria em cima dele. O README original, em inglês, continua abaixo desta seção.
 
 ## O que o projeto faz
 
-É uma API de orçamento que entende comandos de voz. Você grava um áudio como "gastei 80 reais no mercado" e a API:
+A API recebe um áudio, por exemplo "gastei 80 reais no mercado", e transforma esse áudio em texto com o Whisper. O texto vai para o modelo da OpenAI pelo `ChatClient`, que decide qual método Java chamar (salvar a transação, listar por categoria ou somar uma categoria). O Spring executa esse método, o modelo monta a resposta e ela volta para quem chamou como um arquivo MP3.
 
-1. transcreve o áudio em texto (Whisper, via `TranscriptionModel`);
-2. manda o texto para o modelo de linguagem (`ChatClient` com um prompt de sistema);
-3. o modelo escolhe uma ferramenta (`@Tool`) e o Spring executa o caso de uso de verdade: salvar transação, listar por categoria ou somar o total de uma categoria;
-4. o modelo escreve a resposta final;
-5. a resposta é convertida em áudio MP3 (`TextToSpeechModel`) e devolvida para quem chamou.
+A IA não acessa o banco direto. Ela só chama os casos de uso que os endpoints REST também usam.
 
-A IA nunca acessa o banco diretamente. Ela só chama os mesmos casos de uso que os endpoints REST usam.
+## O que eu mudei
 
-## Melhoria que implementei
+Quando li o código, percebi que o valor é salvo em centavos mas a resposta não dividia por 100, então 80 reais apareciam como 8000.00. Corrigi isso no `TransactionOutput`.
 
-**1. Correção dos valores em reais.** O valor é salvo em centavos (80 reais = 8000), mas a resposta mostrava 8000.00. Agora `TransactionOutput` converte para reais (80.00).
+Também coloquei validação na classe `Transaction`: descrição vazia, valor zero ou negativo e categoria em branco não são aceitos. Pela API REST o erro volta como 400. Pelo áudio, o erro volta para a IA, que avisa a pessoa do problema.
 
-**2. Validação antes de salvar.** A classe de domínio `Transaction` não aceita descrição vazia, valor menor ou igual a zero nem categoria ausente. Pela API REST o erro volta como `400 Bad Request`. Pela voz, o erro volta para o modelo, que explica o problema para a pessoa.
+A melhoria principal é uma ferramenta nova, `SumTransactionsByCategoryUseCase`, que soma os gastos de uma categoria. Registrei ela no `ChatClient`, então dá para perguntar "quanto eu gastei no mercado?". Ela também tem um endpoint REST: `GET /transactions/{category}/total`.
 
-**3. Nova ferramenta: total gasto por categoria.** O caso de uso `SumTransactionsByCategoryUseCase` soma as transações de uma categoria e foi registrado como ferramenta no `ChatClient`. Agora dá para perguntar por voz "quanto eu gastei no mercado?". Também criei o endpoint `GET /transactions/{category}/total`.
-
-**4. Testes sem depender da OpenAI.** Testes unitários da validação, da conversão de centavos e dos casos de uso, usando um repositório em memória. Eles rodam sem chave de API e sem banco.
+Por último, escrevi testes unitários para essas partes. Eles usam um repositório em memória, então rodam sem chave da OpenAI e sem banco.
 
 ## Tecnologias
 
-Java 25, Spring Boot 4, Spring AI 2 (OpenAI: `gpt-4o-mini`, `whisper-1` e `gpt-4o-mini-tts`), Spring Data JPA, MySQL com Docker Compose, Gradle, JUnit 5 e AssertJ.
+Java 25, Spring Boot 4, Spring AI 2 (OpenAI `gpt-4o-mini`, `whisper-1` e `gpt-4o-mini-tts`), Spring Data JPA, MySQL no Docker Compose, Gradle, JUnit 5 e AssertJ.
 
-## Como executar
+## Como rodar
 
-Pré-requisitos: Java 25, Docker e uma chave da OpenAI com créditos.
+Você precisa de Java 25, Docker aberto e uma chave da OpenAI com crédito.
 
 ```bash
 cd 05-spring-ai
@@ -38,7 +32,7 @@ export OPENAI_API_KEY="sua_chave"
 ./gradlew bootRun
 ```
 
-O MySQL sobe sozinho pelo `compose.yml` (porta 3307).
+O MySQL sobe sozinho pelo `compose.yml`, na porta 3307.
 
 ## Como testar
 
@@ -48,7 +42,7 @@ Testes unitários (não precisam de chave nem de banco):
 ./gradlew test --tests 'dio.budgeting.domain.*' --tests 'dio.budgeting.application.*'
 ```
 
-Endpoints REST (valores em centavos na entrada e em reais na saída):
+Com a aplicação rodando, os endpoints REST recebem o valor em centavos e devolvem em reais:
 
 ```bash
 # criar transação
@@ -56,17 +50,17 @@ curl -X POST localhost:8080/transactions \
   -H "Content-Type: application/json" \
   -d '{"description":"Mercado","category":"GROCERIES","amount":8000}'
 
-# validação: valor zero retorna 400
+# valor zero deve voltar 400
 curl -X POST localhost:8080/transactions \
   -H "Content-Type: application/json" \
   -d '{"description":"Mercado","category":"GROCERIES","amount":0}'
 
-# listar e somar por categoria
+# listar e somar
 curl localhost:8080/transactions/GROCERIES
 curl localhost:8080/transactions/GROCERIES/total
 ```
 
-Fluxo por voz, usando um dos áudios de exemplo do projeto:
+Para o fluxo por voz, dá para usar um dos áudios que já vêm no projeto:
 
 ```bash
 curl -X POST localhost:8080/transactions/ai \
@@ -74,14 +68,11 @@ curl -X POST localhost:8080/transactions/ai \
   --output resposta.mp3
 ```
 
-Categorias disponíveis: `GROCERIES` (mercado), `PHARMA` (farmácia) e `AUTO` (carro).
+As categorias são `GROCERIES` (mercado), `PHARMA` (farmácia) e `AUTO` (carro).
 
 ## O que aprendi
 
-- Como o Spring AI conecta um modelo de linguagem a código Java real com `@Tool`: o modelo decide qual método chamar e com quais parâmetros, mas quem executa é a aplicação.
-- Que a descrição das ferramentas e dos parâmetros (`@ToolParam`) e o prompt de sistema mudam muito o comportamento do modelo.
-- Que regra de negócio deve ficar no domínio, e não no prompt: a validação protege a aplicação venha a chamada da IA ou da API REST.
-- Que dá para testar a maior parte da aplicação sem chamar a IA, isolando os casos de uso com um repositório em memória.
+Entendi que com `@Tool` quem decide qual método chamar é o modelo, mas quem executa é a aplicação. A descrição das ferramentas e o prompt de sistema mudam bastante o que o modelo faz. Também vi que a validação tem que ficar no domínio e não no prompt, porque assim ela vale tanto para a IA quanto para a API REST. E deu para testar boa parte do projeto sem chamar a OpenAI.
 
 ---
 
