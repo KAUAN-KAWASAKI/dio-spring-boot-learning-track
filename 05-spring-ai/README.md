@@ -10,17 +10,17 @@ A IA não acessa o banco direto. Ela só chama os casos de uso que os endpoints 
 
 ## O que eu mudei
 
-Quando li o código, percebi que o valor é salvo em centavos mas a resposta não dividia por 100, então 80 reais apareciam como 8000.00. Corrigi isso no `TransactionOutput`.
+Quando li o código, percebi que o valor é salvo em centavos mas a resposta não dividia por 100, então 80 reais apareciam como 8000.0. Corrigi isso no `TransactionOutput`.
 
-Também coloquei validação na classe `Transaction`: descrição vazia, valor zero ou negativo e categoria em branco não são aceitos. Pela API REST o erro volta como 400. Pelo áudio, o erro volta para a IA, que avisa a pessoa do problema.
+Também coloquei validação na classe `Transaction`: descrição vazia, valor zero ou negativo e categoria ausente não são aceitos. Pela API REST o erro volta como 400. Pelo áudio, o erro volta para a IA, que avisa a pessoa do problema.
 
 A melhoria principal é uma ferramenta nova, `SumTransactionsByCategoryUseCase`, que soma os gastos de uma categoria. Registrei ela no `ChatClient`, então dá para perguntar "quanto eu gastei no mercado?". Ela também tem um endpoint REST: `GET /transactions/{category}/total`.
 
-Por último, escrevi testes unitários para essas partes. Eles usam um repositório em memória, então rodam sem chave da OpenAI e sem banco.
+Por último, escrevi testes unitários para essas partes. Os testes dos casos de uso usam um repositório em memória, e nenhum deles precisa de chave da OpenAI nem de banco.
 
 ## Tecnologias
 
-Java 25, Spring Boot 4, Spring AI 2 (OpenAI `gpt-4o-mini`, `whisper-1` e `gpt-4o-mini-tts`), Spring Data JPA, MySQL no Docker Compose, Gradle, JUnit 5 e AssertJ.
+Java 25, Spring Boot 4, Spring AI 2 (OpenAI `gpt-4o-mini`, `whisper-1` e `gpt-4o-mini-tts`), Spring Data JPA, MySQL no Docker Compose, Gradle, JUnit 6 e AssertJ.
 
 ## Como rodar
 
