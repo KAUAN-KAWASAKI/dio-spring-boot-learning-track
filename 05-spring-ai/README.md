@@ -1,22 +1,22 @@
 # Minha entrega: assistente financeiro por voz com Spring AI
 
-Este é o meu fork do projeto final da trilha de Spring Boot da DIO. Mantive o projeto do Poiani como base e fiz uma melhoria em cima dele. O README original, em inglês, continua abaixo desta seção.
+Esse é o meu fork do projeto final da trilha de Spring Boot da DIO. A base é o projeto que o Poiani faz nas aulas, e em cima dela eu fiz uma melhoria. Deixei o README original dele, em inglês, logo abaixo.
 
 ## O que o projeto faz
 
-A API recebe um áudio, por exemplo "gastei 80 reais no mercado", e transforma esse áudio em texto com o Whisper. O texto vai para o modelo da OpenAI pelo `ChatClient`, que decide qual método Java chamar (salvar a transação, listar por categoria ou somar uma categoria). O Spring executa esse método, o modelo monta a resposta e ela volta para quem chamou como um arquivo MP3.
+A API recebe um áudio, por exemplo "gastei 80 reais no mercado", e transforma esse áudio em texto com o Whisper. O texto vai para o modelo da OpenAI pelo `ChatClient`, que decide qual método Java chamar (salvar a transação, listar por categoria ou somar uma categoria). O Spring executa esse método, o modelo monta a resposta e ela volta como um arquivo MP3.
 
-A IA não acessa o banco direto. Ela só chama os casos de uso que os endpoints REST também usam.
+A IA não mexe direto no banco. Ela chama os mesmos casos de uso que os endpoints REST.
 
 ## O que eu mudei
 
-Quando li o código, percebi que o valor é salvo em centavos mas a resposta não dividia por 100, então 80 reais apareciam como 8000.0. Corrigi isso no `TransactionOutput`.
+Comecei por um erro no valor: ele é salvo em centavos, mas a resposta não dividia por 100, então 80 reais apareciam como 8000.0. Arrumei isso no `TransactionOutput`.
 
-Também coloquei validação na classe `Transaction`: descrição vazia, valor zero ou negativo e categoria ausente não são aceitos. Pela API REST o erro volta como 400. Pelo áudio, o erro volta para a IA, que avisa a pessoa do problema.
+Depois coloquei uma validação na classe `Transaction`, que não aceita descrição vazia, valor zero ou negativo, nem transação sem categoria. Pela API REST o erro volta como 400. Pelo áudio, a ideia é que o erro volte para a IA e ela explique o problema para a pessoa.
 
-A melhoria principal é uma ferramenta nova, `SumTransactionsByCategoryUseCase`, que soma os gastos de uma categoria. Registrei ela no `ChatClient`, então dá para perguntar "quanto eu gastei no mercado?". Ela também tem um endpoint REST: `GET /transactions/{category}/total`.
+A melhoria principal é a `SumTransactionsByCategoryUseCase`, uma ferramenta que soma os gastos de uma categoria. Ela está registrada no `ChatClient`, para a pessoa poder perguntar "quanto eu gastei no mercado?". Também dá para usar sem IA, pelo endpoint `GET /transactions/{category}/total`.
 
-Por último, escrevi testes unitários para essas partes. Os testes dos casos de uso usam um repositório em memória, e nenhum deles precisa de chave da OpenAI nem de banco.
+Por último vieram os testes unitários dessas partes. Os dos casos de uso usam um repositório em memória, e nenhum precisa de chave da OpenAI nem de banco.
 
 ## Tecnologias
 
@@ -76,13 +76,17 @@ curl -X POST localhost:8080/transactions/ai \
   --output resposta.mp3
 ```
 
-Não rodei essa parte porque ela é paga. A ferramenta nova foi validada pelos testes unitários e pelo endpoint REST, que chamam o mesmo caso de uso que a IA chama.
+Essa parte eu não rodei, porque é paga. O que testei da ferramenta nova foi pelos testes unitários e pelo endpoint REST, que usam o mesmo caso de uso que a IA chamaria.
 
 As categorias são `GROCERIES` (mercado), `PHARMA` (farmácia) e `AUTO` (carro).
 
 ## O que aprendi
 
-Entendi que com `@Tool` quem decide qual método chamar é o modelo, mas quem executa é a aplicação. A descrição das ferramentas e o prompt de sistema mudam bastante o que o modelo faz. Também vi que a validação tem que ficar no domínio e não no prompt, porque assim ela vale tanto para a IA quanto para a API REST. E deu para testar boa parte do projeto sem chamar a OpenAI.
+O que mais ficou para mim foi o `@Tool`: o modelo escolhe qual método chamar, mas quem executa é a aplicação. Por isso a descrição de cada ferramenta é importante, já que é por ela que o modelo se guia.
+
+Também entendi por que a validação fica no domínio e não no prompt: assim ela vale para a IA e para a API REST. E vi que dá para testar boa parte do projeto sem chamar a OpenAI.
+
+O próximo passo seria rodar o fluxo por voz completo, com uma chave que tenha crédito.
 
 ---
 
